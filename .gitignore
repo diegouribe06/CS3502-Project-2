@@ -23,6 +23,9 @@ TestResult.xml
 # VS Code files
 .vscode/
 
+# Visual Studio Files
+.vs/
+
 # Claude Code files (local only)
 .claude/
 

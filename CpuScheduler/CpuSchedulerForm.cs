@@ -22,6 +22,12 @@ namespace CpuScheduler
         private const int MAX_PROCESS_COUNT = 100;
         private const int DEFAULT_PROCESS_COUNT = 3;
 
+        //custom algorithms
+        //SRTF 
+        
+
+        //HRRF
+
         /// <summary>
         /// Initializes a new instance of the <see cref="CpuSchedulerForm"/> class.
         /// </summary>
@@ -117,6 +123,8 @@ The main interface where you can:
   - SJF (Shortest Job First)
   - Priority Scheduling
   - Round Robin
+  - HRRN (Highest Response Ratio Next)
+  - SRTF (Shortest Remaining Time First)
 • Run simulations and see immediate feedback
 
 📊 RESULTS
@@ -180,6 +188,18 @@ ROUND ROBIN (RR)
 • Good for time-sharing systems
 • Performance depends on quantum size
 
+HIGHEST RESPONSE RATIO NEXT (HRRN)
+• Non-preemptive algorithm
+• Selects process with highest response ratio (waiting time + burst time) / burst time
+• Longer waiting processes get higher priority, reducing starvation
+• Not practically feasible since we cannot predict burst times accurately
+
+SHORTEST REMAINING TIME FIRST (SRTF)
+• Preemptive version of SJF
+• Remaining burst time is calculated after each time unit
+• Process with shortest remaining time is selected next
+• Prone to starvation for long processes if short processes keep arriving
+
 Learning Objectives:
 • Understand how different algorithms handle process scheduling
 • Compare algorithm performance and characteristics  
@@ -238,6 +258,160 @@ Instructions:
             }
             processCount = 0;
             return false;
+        }
+
+        //SRTF
+        private List<SchedulingResult> RunSRTFAlgorithm(List<ProcessData> processes)
+        {
+            var remainingTime = new Dictionary<string, int>();
+            foreach (ProcessData p in processes)
+            {
+                remainingTime[p.ProcessID] = p.BurstTime;
+            }   
+
+            var results = new Dictionary<string, SchedulingResult>();
+            foreach (ProcessData p in  processes)
+            {
+                results[p.ProcessID] = new SchedulingResult
+                {
+                    ProcessID = p.ProcessID,
+                    ArrivalTime = p.ArrivalTime,
+                    BurstTime = p.BurstTime,
+                    StartTime = -1, // Will be set on first execution
+                    FinishTime = 0,
+                    WaitingTime = 0,
+                    TurnaroundTime = 0
+                };
+            }
+            int currentTime = 0;
+            List<ProcessData> remainingProcesses = processes.ToList();
+            while (remainingProcesses.Count > 0)
+            {
+                //get the processes that are available, then order by burst time to have the process with the shortest remaining time at the front.
+                List<ProcessData> availableProcesses = remainingProcesses.Where(p => p.ArrivalTime <= currentTime).OrderBy(p => remainingTime[p.ProcessID]).ToList();
+
+                //handle idle cycles if no processes are available at the current time
+                if (availableProcesses.Count == 0)
+                {
+                    currentTime++;
+                    continue;
+                }
+
+                ProcessData currentProcess = availableProcesses.First();
+                remainingTime[currentProcess.ProcessID] -= 1; // Simulate execution for 1 time unit
+                //set the start time if it is the first time the process is being executed
+                results[currentProcess.ProcessID].StartTime = results[currentProcess.ProcessID].StartTime == -1 ? currentTime : results[currentProcess.ProcessID].StartTime;
+
+                if (remainingTime[currentProcess.ProcessID] == 0)
+                {
+                    results[currentProcess.ProcessID].FinishTime = currentTime + 1;
+                    //turnaround = finish - arrival
+                    results[currentProcess.ProcessID].TurnaroundTime = results[currentProcess.ProcessID].FinishTime - currentProcess.ArrivalTime;
+
+                    //wait = turnaround - burst
+                    results[currentProcess.ProcessID].WaitingTime = results[currentProcess.ProcessID].TurnaroundTime - results[currentProcess.ProcessID].BurstTime;
+                    remainingProcesses.Remove(currentProcess);
+                }
+                currentTime++;
+            }
+            return results.Values.OrderBy(r => r.StartTime).ToList();
+        }
+
+        //button click handler for SRTF
+        protected void ShortestRemainingTimeFirstButton_Click(object sender, EventArgs e)
+        {
+            var processData = GetProcessDataFromGrid();
+            if (processData.Count > 0)
+            {
+                var results = RunSRTFAlgorithm(processData);
+                DisplaySchedulingResults(results, "SRTF - Shortest Remaining Time First");
+                ShowPanel(resultsPanel);
+                sidePanel.Height = btnDashBoard.Height;
+                sidePanel.Top = btnDashBoard.Top;
+            }
+            else
+            {
+                MessageBox.Show("Please set process count and ensure the data grid has process data.", 
+                    "No Process Data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtProcess.Focus();
+            }
+        }
+
+        //HRRF algorithm
+        private List<SchedulingResult> RunHRRFAlgorithm(List<ProcessData> processes)
+        {
+            var responseRatios = new Dictionary<string, double>();
+            var results = new Dictionary<string, SchedulingResult>();
+            foreach (var process in processes)
+            {
+                //will be properly initialized when the process has arrived
+                responseRatios[process.ProcessID] = -1;
+                results[process.ProcessID] = new SchedulingResult
+                {
+                    ProcessID = process.ProcessID,
+                    ArrivalTime = process.ArrivalTime,
+                    BurstTime = process.BurstTime,
+                    StartTime = -1, // Will be set on first execution
+                    FinishTime = 0,
+                    WaitingTime = 0,
+                    TurnaroundTime = 0
+                };
+            }
+            int currentTime = 0;
+            var remainingProcesses = processes.ToList();
+            while (remainingProcesses.Count > 0)
+            {
+                var availableProcesses = remainingProcesses.Where(p => p.ArrivalTime <= currentTime).ToList();
+                //handle idle cycles
+                if (availableProcesses.Count == 0)
+                {
+                    currentTime++;
+                    continue;
+                }
+
+                foreach (var process in availableProcesses)
+                {
+                    //set the response ratios and waiting times for the available processes
+                    results[process.ProcessID].WaitingTime = currentTime - process.ArrivalTime;
+                    responseRatios[process.ProcessID] = (results[process.ProcessID].WaitingTime + process.BurstTime) / (double)process.BurstTime;
+                }
+
+                //sort by highest response ratio, then by arrival time to break ties
+                var sortedProcesses = availableProcesses.OrderByDescending(p => responseRatios[p.ProcessID]).ThenBy(p => p.ArrivalTime).ToList();
+                var currentProcess = sortedProcesses.FirstOrDefault();
+                //set the start time
+                results[currentProcess.ProcessID].StartTime = currentTime;
+               //simulate the processing time
+                currentTime += currentProcess.BurstTime;
+                //set the end time 
+                results[currentProcess.ProcessID].FinishTime = currentTime;
+                //set the turnaround time
+                results[currentProcess.ProcessID].TurnaroundTime = results[currentProcess.ProcessID].FinishTime - currentProcess.ArrivalTime;
+                //set final waiting time
+                results[currentProcess.ProcessID].WaitingTime = results[currentProcess.ProcessID].TurnaroundTime - currentProcess.BurstTime;
+                remainingProcesses.Remove(currentProcess);
+
+            }
+            return results.Values.OrderBy(r => r.StartTime).ToList();
+        }
+        //button click handler for HRRF
+        protected void HighestResponseRatioNextButton_Click(object sender, EventArgs e)
+        {
+            var processData = GetProcessDataFromGrid();
+            if (processData.Count > 0)
+            {
+                var results = RunHRRFAlgorithm(processData);
+                DisplaySchedulingResults(results, "HRRN - Highest Response Ratio Next");
+                ShowPanel(resultsPanel);
+                sidePanel.Height = btnDashBoard.Height;
+                sidePanel.Top = btnDashBoard.Top;
+            }
+            else
+            {
+                MessageBox.Show("Please set process count and ensure the data grid has process data.", 
+                    "No Process Data", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                txtProcess.Focus();
+            }
         }
 
         /// <summary>
@@ -511,14 +685,18 @@ Instructions:
             // Add summary statistics
             var avgWaiting = results.Average(r => r.WaitingTime);
             var avgTurnaround = results.Average(r => r.TurnaroundTime);
-            
+            double cpuUtilization = (double)results.Sum(r => r.BurstTime) / results.Max(r => r.FinishTime) * 100;
+            double throughput = (double)results.Count / results.Max(r => r.FinishTime);
+            double responseTime = results.Average(r => r.StartTime - r.ArrivalTime);
+
             var summaryItem = new ListViewItem("SUMMARY");
             summaryItem.SubItems.Add(algorithmName);
             summaryItem.SubItems.Add($"{results.Count} processes");
             summaryItem.SubItems.Add($"Avg Wait: {avgWaiting:F1}");
             summaryItem.SubItems.Add($"Avg Turn: {avgTurnaround:F1}");
-            summaryItem.SubItems.Add("");
-            summaryItem.SubItems.Add("");
+            summaryItem.SubItems.Add($"CPU Utilization: {Math.Round(cpuUtilization, 2):F1}%");
+            summaryItem.SubItems.Add($"Throughput: {Math.Round(throughput, 2):F1} processes/second");
+            summaryItem.SubItems.Add($"Avg Response: {Math.Round(responseTime, 2):F1}");
             listView1.Items.Add(summaryItem);
 
             // TODO: STUDENTS - Add performance metrics calculation and display here
@@ -733,6 +911,51 @@ Instructions:
                     catch (Exception ex)
                     {
                         MessageBox.Show($"Error saving file: {ex.Message}", 
+                            "Save Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    }
+                }
+            }
+        }
+
+        //custom save results
+        private void SaveResults_Click(object sender, EventArgs e)
+        {
+            if (listView1.Items[0].Text == "No results yet")
+            {
+                MessageBox.Show("No process data to save. Please run an algorithm first.",
+                    "No Data", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using (var saveDialog = new SaveFileDialog())
+            {
+                saveDialog.Filter = "CSV files (*.csv)|*.csv|All files (*.*)|*.*";
+                saveDialog.DefaultExt = "csv";
+                saveDialog.FileName = "ProcessResults.csv";
+                saveDialog.Title = "Save Process Results";
+
+                if (saveDialog.ShowDialog() == DialogResult.OK)
+                {
+                    try
+                    {
+                        using (var writer = new System.IO.StreamWriter(saveDialog.FileName))
+                        {
+                            // Write header
+                            writer.WriteLine("Process ID,Arrival Time,Burst Time,Start Time,Finish Time, Waiting Time, Turnaround Time");
+
+                            // Write data rows
+                            foreach (ListViewItem lvi in listView1.Items)
+                            {
+                                writer.WriteLine($"{lvi.SubItems[0].Text},{lvi.SubItems[1].Text},{lvi.SubItems[2].Text},{lvi.SubItems[3].Text},{lvi.SubItems[4].Text},{lvi.SubItems[5].Text},{lvi.SubItems[6].Text}");
+                            }
+                        }
+
+                        MessageBox.Show($"Process data saved successfully to:\n{saveDialog.FileName}",
+                            "Export Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show($"Error saving file: {ex.Message}",
                             "Save Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                     }
                 }
@@ -1006,6 +1229,10 @@ Instructions:
             ApplyRoundedCorners(btnPriority);
             ApplyRoundedCorners(btnRoundRobin);
             ApplyRoundedCorners(btnDarkModeToggle);
+            //apply to our buttons
+            ApplyRoundedCorners(btnHRRF);
+            ApplyRoundedCorners(btnSRTF);
+            ApplyRoundedCorners(btnSaveResults);
             
             // Apply default dark theme
             ApplyTheme();
@@ -1121,11 +1348,17 @@ Instructions:
             ApplyDarkThemeToSchedulerButton(btnGenerateRandom);
             ApplyDarkThemeToSchedulerButton(btnClearAll);
             ApplyDarkThemeToSchedulerButton(btnSaveData);
+
+            ApplyDarkThemeToSchedulerButton(btnSaveResults);
+
             ApplyDarkThemeToSchedulerButton(btnLoadData);
             ApplyDarkThemeToSchedulerButton(btnFCFS);
             ApplyDarkThemeToSchedulerButton(btnSJF);
             ApplyDarkThemeToSchedulerButton(btnPriority);
             ApplyDarkThemeToSchedulerButton(btnRoundRobin);
+
+            ApplyDarkThemeToSchedulerButton(btnHRRF);
+            ApplyDarkThemeToSchedulerButton(btnSRTF);
         }
 
         /// <summary>
@@ -1193,8 +1426,14 @@ Instructions:
             ApplyLightThemeToSchedulerButton(btnGenerateRandom);
             ApplyLightThemeToSchedulerButton(btnClearAll);
             ApplyLightThemeToSchedulerButton(btnSaveData);
+
+            ApplyLightThemeToSchedulerButton(btnSaveResults);
+
             ApplyLightThemeToSchedulerButton(btnLoadData);
-            
+
+            ApplyLightThemeToSchedulerButton(btnHRRF);
+            ApplyLightThemeToSchedulerButton(btnSRTF);
+
             // Algorithm buttons with their original colors
             btnFCFS.BackColor = Color.Beige;
             btnSJF.BackColor = Color.AntiqueWhite;
@@ -1304,6 +1543,7 @@ Instructions:
     {
         private int borderRadius = 10;
         private Color borderColor = Color.FromArgb(200, 200, 200);
+        private bool isHovered = false;
 
         public int BorderRadius
         {
@@ -1315,6 +1555,20 @@ Instructions:
         {
             get { return borderColor; }
             set { borderColor = value; Invalidate(); }
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e);
+            isHovered = true;
+            Invalidate();
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            isHovered = false;
+            Invalidate();
         }
 
         protected override void OnPaint(PaintEventArgs pevent)
@@ -1334,8 +1588,14 @@ Instructions:
             // Set button region to rounded shape
             Region = new Region(path);
 
+            Color fillColor = BackColor;
+            if (isHovered && FlatStyle == FlatStyle.Flat && !FlatAppearance.MouseOverBackColor.IsEmpty)
+            {
+                fillColor = FlatAppearance.MouseOverBackColor;
+            }
+
             // Fill background
-            using (SolidBrush brush = new SolidBrush(BackColor))
+            using (SolidBrush brush = new SolidBrush(fillColor))
             {
                 g.FillPath(brush, path);
             }

@@ -1,4 +1,6 @@
-﻿namespace CpuScheduler
+﻿using System.Windows.Forms;
+
+namespace CpuScheduler
 {
     partial class CpuSchedulerForm
     {
@@ -28,6 +30,10 @@
         /// </summary>
         private void InitializeComponent()
         {
+            //initialize new buttons for the other algorithms
+            this.btnSRTF = new RoundedButton();
+            this.btnHRRF = new RoundedButton();
+
             this.components = new System.ComponentModel.Container();
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(CpuSchedulerForm));
             this.panel1 = new System.Windows.Forms.Panel();
@@ -48,6 +54,10 @@
             this.btnGenerateRandom = new System.Windows.Forms.Button();
             this.btnClearAll = new System.Windows.Forms.Button();
             this.btnSaveData = new System.Windows.Forms.Button();
+
+            //save results button 
+            this.btnSaveResults = new System.Windows.Forms.Button();
+
             this.btnLoadData = new System.Windows.Forms.Button();
             this.cmbLoadExample = new System.Windows.Forms.ComboBox();
             this.algorithmButtonPanel = new System.Windows.Forms.FlowLayoutPanel();
@@ -264,6 +274,9 @@
             // 
             this.resultsPanel.BackColor = System.Drawing.SystemColors.Control;
             this.resultsPanel.Controls.Add(this.listView1);
+
+            this.resultsPanel.Controls.Add(this.btnSaveResults);
+
             this.resultsPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.resultsPanel.Location = new System.Drawing.Point(0, 0);
             this.resultsPanel.Name = "resultsPanel";
@@ -304,6 +317,7 @@
             this.schedulerPanel.Controls.Add(this.algorithmButtonPanel);
             this.schedulerPanel.Controls.Add(this.txtProcess);
             this.schedulerPanel.Controls.Add(this.labelProcess);
+
             this.schedulerPanel.Dock = System.Windows.Forms.DockStyle.Fill;
             this.schedulerPanel.Location = new System.Drawing.Point(0, 0);
             this.schedulerPanel.Name = "schedulerPanel";
@@ -311,6 +325,7 @@
             this.schedulerPanel.Size = new System.Drawing.Size(728, 600);
             this.schedulerPanel.TabIndex = 1;
             this.schedulerPanel.Visible = false;
+
             // 
             // processDataGrid
             // 
@@ -393,6 +408,22 @@
             this.btnSaveData.UseVisualStyleBackColor = true;
             this.btnSaveData.Visible = true;
             this.btnSaveData.Click += new System.EventHandler(this.SaveData_Click);
+
+            //btn save results
+            this.btnSaveResults.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
+            this.btnSaveResults.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnSaveResults.Location = new System.Drawing.Point(590, 540);
+            this.btnSaveResults.Name = "btnSaveResults";
+            this.btnSaveResults.Size = new System.Drawing.Size(120, 30);
+            this.btnSaveResults.TabIndex = 25;
+            this.btnSaveResults.Text = "💾 Save as CSV";
+            this.btnSaveResults.ForeColor = System.Drawing.Color.White;
+            this.btnSaveResults.UseVisualStyleBackColor = true;
+            this.btnSaveResults.Visible = true;
+            this.btnSaveResults.Click += new System.EventHandler(this.SaveResults_Click);
+            this.btnSaveResults.BringToFront();
+
+
             // 
             // btnLoadData
             // 
@@ -421,12 +452,55 @@
             this.algorithmButtonPanel.Controls.Add(this.btnSJF);
             this.algorithmButtonPanel.Controls.Add(this.btnPriority);
             this.algorithmButtonPanel.Controls.Add(this.btnRoundRobin);
+
+            //adding our buttons
+            this.algorithmButtonPanel.Controls.Add(this.btnHRRF);
+            this.algorithmButtonPanel.Controls.Add(this.btnSRTF);
+
             this.algorithmButtonPanel.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight;
             this.algorithmButtonPanel.Location = new System.Drawing.Point(20, 450);
             this.algorithmButtonPanel.Name = "algorithmButtonPanel";
             this.algorithmButtonPanel.Size = new System.Drawing.Size(690, 120);
             this.algorithmButtonPanel.TabIndex = 25;
             this.algorithmButtonPanel.WrapContents = true;
+
+            ////modifying the buttons we made
+
+            ////
+            //// btnSRTF
+            ////
+            this.btnSRTF.Enabled = true;
+            this.btnSRTF.BackColor = System.Drawing.Color.Bisque;
+            this.btnSRTF.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnSRTF.FlatAppearance.MouseOverBackColor = System.Drawing.Color.PaleGreen;
+            this.btnSRTF.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnSRTF.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnSRTF.Margin = new System.Windows.Forms.Padding(10, 5, 10, 5);
+            this.btnSRTF.Name = "btnSRTF";
+            this.btnSRTF.Size = new System.Drawing.Size(140, 50);
+            this.btnSRTF.TabIndex = 14;
+            this.btnSRTF.Text = "SRTF";
+            this.btnSRTF.UseVisualStyleBackColor = false;
+            this.btnSRTF.Click += new System.EventHandler(this.ShortestRemainingTimeFirstButton_Click);
+
+            ////
+            //// btnHRRF
+            ////
+            this.btnHRRF.Enabled = true;
+            this.btnHRRF.BackColor = System.Drawing.Color.Bisque;
+            this.btnHRRF.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.btnHRRF.FlatAppearance.MouseOverBackColor = System.Drawing.Color.PaleGreen;
+            this.btnHRRF.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnHRRF.Font = new System.Drawing.Font("Microsoft Sans Serif", 10F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnHRRF.Margin = new System.Windows.Forms.Padding(10, 5, 10, 5);
+            this.btnHRRF.Name = "btnHRRF";
+            this.btnHRRF.Size = new System.Drawing.Size(140, 50);
+            this.btnHRRF.TabIndex = 13;
+            this.btnHRRF.Text = "HRRN";
+            this.btnHRRF.UseVisualStyleBackColor = false;
+            this.btnHRRF.Click += new System.EventHandler(this.HighestResponseRatioNextButton_Click);
+
+
             // 
             // btnRoundRobin
             // 
@@ -622,5 +696,12 @@
         private System.Windows.Forms.ComboBox cmbLoadExample;
         private System.Windows.Forms.FlowLayoutPanel algorithmButtonPanel;
         private System.Windows.Forms.Timer timer1;
+
+        //our buttons for our custom algorithms
+        private System.Windows.Forms.Button btnSRTF; //shortest remaining time first
+        private System.Windows.Forms.Button btnHRRF; //highest response ratio first
+
+        //save results button
+        private System.Windows.Forms.Button btnSaveResults;
     }
 }
